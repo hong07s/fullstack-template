@@ -34,11 +34,11 @@
         </thead>
         <tbody>
           <tr v-for="item in items" :key="item.id">
-            <td>{{ item.user }}</td>
+            <td>{{ item.applicant }}</td>
             <td>{{ item.title }}</td>
-            <td>{{ item.project }}</td>
-            <td>{{ item.amount }}</td>
-            <td>{{ item.time }}</td>
+            <td>{{ projectName(item.project_id) }}</td>
+            <td>{{ '¥ ' + (item.amount_cents / 100).toFixed(2) }}</td>
+            <td>{{ item.created_at }}</td>
             <td>
               <button class="btn btn-sm" type="button" @click="demo">批准</button>
               <button class="btn btn-sm btn-ghost" type="button" @click="demo">减额</button>
@@ -53,13 +53,27 @@
 
 <script setup>
 import { useRouter } from 'vue-router'
+import axios from 'axios'
+import { ref, onMounted } from 'vue'
 
 const router = useRouter()
 
-const items = [
-  { id: 1, user: '张三', title: '显卡采购', project: '人工智能实验室', amount: '¥ 1,200.00', time: '11-25 14:20' },
-  { id: 2, user: '李四', title: '实验耗材', project: '新材料项目', amount: '¥ 300.00', time: '11-26 09:05' }
-]
+const items = ref([])
+const projects = ref([])
+
+onMounted(async () => {
+  try{
+    const [pRes, aRes] = await Promise.all([
+      axios.get('http://127.0.0.1:8000/projects'),
+      axios.get('http://127.0.0.1:8000/applications?status=PENDING_L1')
+    ])
+    projects.value = pRes.data
+    items.value = aRes.data
+  } catch (e) {
+    alert('出现错误')
+    console.error(e)
+  }
+})
 
 function goLogin() {
   router.push('/login')
@@ -67,5 +81,9 @@ function goLogin() {
 
 function demo() {
   alert('演示版本，功能待实现')
+}
+
+function projectName(id) {
+  return projects.value.find(p => p.id === id)?.name ?? '未知项目'
 }
 </script>

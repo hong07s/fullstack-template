@@ -45,16 +45,14 @@ def login(body: LoginBody):
         "role": user["role"]
     }
 
-# ------member路由------
-
 @app.get("/projects")
 def list_projects():
     rows = db_list_projects()
     return [dict(row) for row in rows]
 
 @app.get("/applications")
-def list_my_applications(applicant: str = "member"):
-    rows = db_list_applications(applicant=applicant)
+def list_my_applications(applicant: str = "member", status: str = None):
+    rows = db_list_applications(applicant=applicant, status=status)
     return [dict(row) for row in rows]
 
 @app.post("/applications")
@@ -77,7 +75,10 @@ def create_application(body: ApplicationBody):
 
 @app.post("/applications/{app_id}/submit")
 def submit_application(app_id: int):
-    pass
+    app = db_get_application(app_id)
+    if app is None: raise HTTPException(404)
+    if app["status"] != "DRAFT": raise HTTPException(400, "只有草稿可以提交")
+    db_update_application(app_id, status="PENDING_L1")
 
 @app.get("/projects/{project_id}/summary")
 def project_summary(project_id: int):
@@ -85,6 +86,11 @@ def project_summary(project_id: int):
     if data is None:
         raise HTTPException(status_code=404, detail="项目不存在")
     return data
+
+@app.delete("/applications/{app_id}")
+def delete_application(app_id):
+    if not db_delete_application(app_id): 
+        raise HTTPException(status_code=404, detail="申请不存在")
 
 
 if __name__ == "__main__":

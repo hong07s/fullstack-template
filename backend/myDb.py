@@ -215,3 +215,9 @@ def db_project_summary(project_id):
         "used": used,
         "available": project["budget_cents"] - frozen - used,
     }
+
+def db_delete_application(app_id):
+    with get_conn() as conn:
+        cur = conn.execute("DELETE FROM application WHERE id = ?", (app_id,))
+        conn.commit()
+        return cur.rowcount > 0

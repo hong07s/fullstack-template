@@ -253,5 +253,16 @@
 .row-actions {
   display: flex;
   align-items: center;
-  gap: 120px;
+  gap: 5px;
+}
+
+.btn-danger {
+  background: #e5484d;
+  border-color: #e5484d;
+  color: #fff;
+}
+
+.btn-danger:hover {
+  background: #c93a3f;
+  border-color: #c93a3f;
 }

@@ -40,8 +40,9 @@
             <td><span class="tag" :class="statusMap[item.status].cls">{{ statusMap[item.status].text }}</span></td>
             <td>
               <div class="row-actions">
-                <button class="btn btn-sm" type="button" @click="demo">查看</button>
-                <button class="btn btn-sm btn-ghost" type="button" @click="demo">提交</button>
+                <button class="btn btn-sm" type="button" @click="openDetail(item)">查看</button>
+                <button class="btn btn-sm btn-ghost" type="button" @click="submitApplication(item.id)">提交</button>
+                <button class="btn btn-sm btn-danger" type="button" @click="deleteApplocation(item.id)">删除</button>
               </div>
             </td>
           </tr>
@@ -134,12 +135,6 @@ const statusMap = {
   SETTLED:    { text: '已结算', cls: 'tag-done' }
 }
 
-const items = [
-  { id: 1, title: '实验用服务器内存条', amount: '¥ 800.00', approved: '¥ 800.00', status: '待审批', tagClass: 'tag-pending' },
-  { id: 2, title: '实验室打印纸', amount: '¥ 200.00', approved: '¥ 200.00', status: '已批准', tagClass: 'tag-approved' },
-  { id: 3, title: '移动硬盘', amount: '¥ 460.00', approved: '¥ 460.00', status: '已结算', tagClass: 'tag-done' }
-]
-
 async function loadData() {
   const [pRes, aRes] = await Promise.all([
     axios.get('http://127.0.0.1:8000/projects'),
@@ -199,6 +194,24 @@ function money(cents) {
 
 function projectName(id) {
   return projects.value.find(p => p.id === id)?.name ?? '未知项目'
+}
+
+async function deleteApplocation(id) {
+  try {
+    await axios.delete('http://127.0.0.1:8000/applications/' + id)
+    await loadData()
+  } catch (e) {
+    alert('删除失败')
+  }
+}
+
+async function submitApplication(id) {
+  try {
+    await axios.post('http://127.0.0.1:8000/applications/' + id + '/submit')
+    await loadData()
+  } catch (e) {
+    alert('提交失败')
+  }
 }
 
 

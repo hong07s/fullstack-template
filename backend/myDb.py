@@ -181,3 +181,37 @@ def db_update_application(app_id, **fields):
         )
         conn.commit()
         return cur.rowcount > 0
+
+def db_project_summary(project_id):
+    with get_conn() as conn:
+        project = conn.execute(
+            "SELECT budget_cents FROM project WHERE id = ?", (project_id,)
+        ).fetchone()
+
+        if project is None:
+            return None
+
+        pending = conn.execute(
+            "SELECT COALESCE(SUM(amount_cents), 0) FROM application "
+            "WHERE project_id = ? AND status = 'PENDING_L1'", (project_id,)
+        ).fetchone()[0]
+
+        approved = conn.execute(
+            "SELECT COALESCE(SUM(approved_cents), 0) FROM application "
+            "WHERE project_id = ? AND status = 'APPROVED'", (project_id,)
+        ).fetchone()[0]
+
+        used = conn.execute(
+            "SELECT COALESCE(SUM(actual_cents), 0) FROM application "
+            "WHERE project_id = ? AND status = 'SETTLED'", (project_id,)
+        ).fetchone()[0]
+
+    frozen = pending + approved
+
+    return {
+        "project_id": project_id,
+        "budget": project["budget_cents"],
+        "frozen": frozen,
+        "used": used,
+        "available": project["budget_cents"] - frozen - used,
+    }

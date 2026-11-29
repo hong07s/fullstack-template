@@ -1,8 +1,9 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Header, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from myDb import dbfind, init_db
+from myDb import *
+
 init_db()
 
 app = FastAPI()
@@ -20,6 +21,11 @@ app.add_middleware(
 class LoginBody(BaseModel):
     username: str
     password: str
+
+class ApplicationBody(BaseModel):
+    project_id: int
+    title: str
+    amount: float
 
 
 @app.post("/login")
@@ -39,8 +45,49 @@ def login(body: LoginBody):
         "role": user["role"]
     }
 
+# ------member路由------
+
+@app.get("/projects")
+def list_projects():
+    rows = db_list_projects()
+    return [dict(row) for row in rows]
+
+@app.get("/applications")
+def list_my_applications(applicant: str = "member"):
+    rows = db_list_applications(applicant=applicant)
+    return [dict(row) for row in rows]
+
+@app.post("/applications")
+def create_application(body: ApplicationBody):
+    amount_cents = int(round(body.amount * 100))
+
+    if amount_cents <= 0:
+        return {"code": 400, "msg": "金额必须大于 0"}
+    if not body.title.strip():
+        return {"code": 400, "msg": "申请内容不能为空"}
+
+    app_id = db_add_application(
+        project_id=body.project_id,
+        applicant="member",          # 临时，等凭证做好改成登录用户
+        title=body.title.strip(),
+        amount_cents=amount_cents,
+        status="DRAFT"
+    )
+    return {"code": 200, "id": app_id}
+
+@app.post("/applications/{app_id}/submit")
+def submit_application(app_id: int):
+    pass
+
+@app.get("/projects/{project_id}/summary")
+def project_summary(project_id: int):
+    data = db_project_summary(project_id)
+    if data is None:
+        raise HTTPException(status_code=404, detail="项目不存在")
+    return data
+
 
 if __name__ == "__main__":
     import uvicorn
-
     uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
+

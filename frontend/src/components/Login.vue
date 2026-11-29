@@ -19,8 +19,6 @@
 
     const router = useRouter()
 
-    // const emit = defineEmits(['go-register'])
-
     const title = ref("校园管理经费系统登录")
 
     const username = ref("")
@@ -64,6 +62,7 @@
             }
 
             const target = roleRoutes[data.role]
+
             if (!target) {
                 alert("未知角色：" + data.role)
                 return

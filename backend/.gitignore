@@ -19,3 +19,11 @@ venv/
 # 本地数据库文件
 *.db
 
+/sign.html
+/sign.css
+/sign.js
+/member.html
+/member.css
+/member.js
+
+/test.py

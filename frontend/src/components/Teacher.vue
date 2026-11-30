@@ -1,4 +1,5 @@
 <template>
+  <!-- 老师页：查看待审批申请，执行批准 / 减额 / 拒绝 -->
   <div class="role-page">
     <header class="role-header">
       <div>
@@ -8,6 +9,7 @@
       <button class="btn btn-ghost" type="button" @click="goLogin">退出登录</button>
     </header>
 
+    <!-- 统计卡片：目前是写死的占位数字，后续可改成真实统计 -->
     <section class="cards">
       <div class="card">
         <p class="card-label">待审批</p>
@@ -19,6 +21,7 @@
       </div>
     </section>
 
+    <!-- 待审批列表：只显示状态为 PENDING_L1 的申请 -->
     <section>
       <h2 class="section-title">待审批申请</h2>
       <table class="table">
@@ -40,9 +43,9 @@
             <td>{{ '¥ ' + (item.amount_cents / 100).toFixed(2) }}</td>
             <td>{{ item.created_at }}</td>
             <td>
-              <button class="btn btn-sm" type="button" @click="demo">批准</button>
-              <button class="btn btn-sm btn-ghost" type="button" @click="demo">减额</button>
-              <button class="btn btn-sm btn-ghost" type="button" @click="demo">拒绝</button>
+              <button class="btn btn-sm" type="button" @click="approveFull(item)">批准</button>
+              <button class="btn btn-sm btn-ghost" type="button" @click="approveReduce(item)">减额</button>
+              <button class="btn btn-sm btn-ghost" type="button" @click="reject(item)">拒绝</button>
             </td>
           </tr>
         </tbody>
@@ -58,11 +61,16 @@ import { ref, onMounted } from 'vue'
 
 const router = useRouter()
 
+// 表格数据（待审批）和项目列表（用来把 project_id 显示成项目名）
 const items = ref([])
 const projects = ref([])
 
-onMounted(async () => {
-  try{
+// 进入页面就加载一次
+onMounted(loadData)
+
+// 拉取待审批申请 + 项目列表；审批成功后也会再调用它来刷新
+async function loadData() {
+  try {
     const [pRes, aRes] = await Promise.all([
       axios.get('http://127.0.0.1:8000/projects'),
       axios.get('http://127.0.0.1:8000/applications?status=PENDING_L1')
@@ -70,10 +78,10 @@ onMounted(async () => {
     projects.value = pRes.data
     items.value = aRes.data
   } catch (e) {
-    alert('出现错误')
     console.error(e)
+    alert('加载失败，请确认后端已启动')
   }
-})
+}
 
 function goLogin() {
   router.push('/login')
@@ -83,7 +91,55 @@ function demo() {
   alert('演示版本，功能待实现')
 }
 
+// 用 project_id 找项目名，找不到给兜底
 function projectName(id) {
   return projects.value.find(p => p.id === id)?.name ?? '未知项目'
+}
+
+// 批准：amount 单位是元，后端会转成分并写入 approved_cents
+async function approve(item, amount) {
+  try {
+    await axios.post(
+      'http://127.0.0.1:8000/applications/' + item.id + '/approve',
+      { approved_amount: amount }
+    )
+    await loadData()        // 批准后这条会从待审批列表消失
+  } catch (e) {
+    console.error(e)
+    // 后端用 HTTPException 返回的错误信息在 e.response.data.detail
+    alert(e.response?.data?.detail || '批准失败')
+  }
+}
+
+// "批准"按钮：按申请金额全额批准
+function approveFull(item) {
+  approve(item, item.amount_cents / 100)
+}
+
+// "减额"按钮：弹窗输入金额，默认填全额，老师可以改小
+function approveReduce(item) {
+  const input = prompt(
+    '批准金额（元），不超过 ' + (item.amount_cents / 100),
+    item.amount_cents / 100
+  )
+  if (input === null) return       // 点了取消
+
+  const amount = Number(input)
+  if (!amount || amount <= 0) return alert('金额必须大于 0')
+
+  approve(item, amount)
+}
+
+// 拒绝：确认后把状态改成 REJECTED
+async function reject(item) {
+  if (!confirm('确定拒绝这条申请吗？')) return
+
+  try {
+    await axios.post('http://127.0.0.1:8000/applications/' + item.id + '/reject')
+    await loadData()
+  } catch (e) {
+    console.error(e)
+    alert(e.response?.data?.detail || '拒绝失败')
+  }
 }
 </script>

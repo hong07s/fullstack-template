@@ -1,4 +1,5 @@
 <template>
+  <!-- 成员页：查看项目经费、新建/提交/删除自己的申请 -->
   <div class="role-page">
     <header class="role-header">
       <div>
@@ -8,13 +9,28 @@
       <button class="btn btn-ghost" type="button" @click="goLogin">退出登录</button>
     </header>
 
+    <!-- 经费卡片：一个项目一张，数字来自 /projects/{id}/summary -->
     <section class="cards">
       <div class="card" v-for="p in projects" :key="p.id">
         <p class="card-label">{{ p.name }}</p>
-        <p class="card-value">¥ {{ (p.budget_cents / 100).toFixed(2) }}</p>
+
+        <!-- summaries 按项目 id 存放，数据没回来前先显示占位 -->
+        <template v-if="summaries[p.id]">
+          <p class="card-value">¥ {{ money(summaries[p.id].available) }}</p>
+          <p class="card-hint">可用</p>
+
+          <dl class="card-rows">
+            <div><dt>总预算</dt><dd>¥ {{ money(summaries[p.id].budget) }}</dd></div>
+            <div><dt>冻结</dt><dd>¥ {{ money(summaries[p.id].frozen) }}</dd></div>
+            <div><dt>已使用</dt><dd>¥ {{ money(summaries[p.id].used) }}</dd></div>
+          </dl>
+        </template>
+
+        <p v-else class="card-hint">经费加载中…</p>
       </div>
     </section>
 
+    <!-- 申请列表：状态通过 statusMap 翻译成中文和颜色 -->
     <section>
       <h2 class="section-title">我的申请</h2>
       <table class="table">
@@ -121,11 +137,16 @@ import { ref, onMounted } from 'vue'
 import axios from 'axios'
 
 const router = useRouter()
-const projects = ref([])
-const applications = ref([])
-const showForm = ref(false)
-const form = ref({ project_id: null, title: '', amount: null })
 
+// ---------- 页面状态 ----------
+const projects = ref([])        // 项目列表（决定卡片和下拉框）
+const applications = ref([])    // 我的申请列表（决定表格）
+const summaries = ref({})       // 每个项目的经费概况，按 project_id 存
+const showForm = ref(false)     // 是否显示"新建申请"弹窗
+const form = ref({ project_id: null, title: '', amount: null })
+const selected = ref(null)      // 查看详情时选中的那条申请
+
+// 后端返回的是英文状态码，这里映射成中文和标签样式
 const statusMap = {
   DRAFT:      { text: '草稿',   cls: 'tag-done' },
   PENDING_L1: { text: '待审批', cls: 'tag-pending' },
@@ -135,29 +156,42 @@ const statusMap = {
   SETTLED:    { text: '已结算', cls: 'tag-done' }
 }
 
+// ---------- 数据加载 ----------
 async function loadData() {
+  // 项目和申请互不依赖，用 Promise.all 并行请求
   const [pRes, aRes] = await Promise.all([
     axios.get('http://127.0.0.1:8000/projects'),
     axios.get('http://127.0.0.1:8000/applications')
   ])
   projects.value = pRes.data
   applications.value = aRes.data
+
+  // 再为每个项目单独取一次经费概况（可用/冻结/已使用）
+  const sRes = await Promise.all(
+    pRes.data.map(p => axios.get('http://127.0.0.1:8000/projects/' + p.id + '/summary'))
+  )
+  // 转成 { 项目id: 概况 } 的形式，模板里好取值
+  summaries.value = Object.fromEntries(sRes.map(r => [r.data.project_id, r.data]))
 }
 
+// 进入页面时加载一次；提交/删除后也会再次调用
 onMounted(async () => {
-  try { await loadData() } 
+  try { await loadData() }
   catch (e) {
     console.error(e)
     alert('项目加载失败，请确认后端已启动')
   }
 })
 
+// ---------- 新建申请 ----------
 function openForm() {
+  // 打开弹窗，默认选中第一个项目
   form.value = { project_id: projects.value[0]?.id ?? null, title: '', amount: null }
   showForm.value = true
 }
 
 async function submitForm() {
+  // 前端先做基础校验，后端还会再校验一次
   if (!form.value.project_id) return alert('请选择项目')
   if (!form.value.title.trim()) return alert('请填写申请内容')
   if (!form.value.amount || form.value.amount <= 0) return alert('金额必须大于 0')
@@ -167,11 +201,27 @@ async function submitForm() {
     if (resp.data.code !== 200) return alert(resp.data.msg || '保存失败')
 
     showForm.value = false
-    await loadData()
+    await loadData()          // 刷新列表，能看到新草稿
   } catch (e) {
     console.error(e)
     alert('请求失败，请确认后端已启动')
   }
+}
+
+// ---------- 查看详情 ----------
+function openDetail(item) {
+  selected.value = item        // 直接复用列表里的数据，不用再请求
+}
+
+// ---------- 小工具 ----------
+function money(cents) {
+  // 数据库存"分"，显示时转"元"并保留两位
+  return (cents / 100).toFixed(2)
+}
+
+function projectName(id) {
+  // 用 project_id 找项目名；找不到就给个兜底文字
+  return projects.value.find(p => p.id === id)?.name ?? '未知项目'
 }
 
 function goLogin() {
@@ -182,20 +232,7 @@ function demo() {
   alert('演示版本，功能待实现')
 }
 
-const selected = ref(null)
-
-function openDetail(item) {
-  selected.value = item
-}
-
-function money(cents) {
-  return (cents / 100).toFixed(2)
-}
-
-function projectName(id) {
-  return projects.value.find(p => p.id === id)?.name ?? '未知项目'
-}
-
+// ---------- 删除 / 提交 ----------
 async function deleteApplocation(id) {
   try {
     await axios.delete('http://127.0.0.1:8000/applications/' + id)
@@ -207,12 +244,11 @@ async function deleteApplocation(id) {
 
 async function submitApplication(id) {
   try {
+    // 提交是 POST，路径后面加 /submit；成功后状态会变成待审批
     await axios.post('http://127.0.0.1:8000/applications/' + id + '/submit')
     await loadData()
   } catch (e) {
     alert('提交失败')
   }
 }
-
-
 </script>

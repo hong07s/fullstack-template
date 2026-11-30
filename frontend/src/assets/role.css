@@ -52,6 +52,35 @@
   margin: 0;
 }
 
+/* 卡片里的小字说明与明细行 */
+.card-hint {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #6b6375;
+}
+
+.card-rows {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid #f0eff2;
+}
+
+.card-rows > div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-top: 6px;
+}
+
+.card-rows dt {
+  color: #6b6375;
+}
+
+.card-rows dd {
+  margin: 0;
+  color: #08060d;
+}
+
 .section-title {
   font-size: 16px;
   font-weight: 600;

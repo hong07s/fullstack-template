@@ -1,6 +1,16 @@
+"""
+数据库访问层：只写 SQL，不判断业务规则
+
+约定：
+- 每个函数自己开连接、自己关（with 语句），避免多线程共用连接报错
+- 金额一律用"分"（整数），避免浮点误差
+- 返回 sqlite3.Row 或 Row 列表，交给 main.py 转成 JSON
+"""
+
 import sqlite3
 from pathlib import Path
 
+# 用 __file__ 定位，保证在哪个目录启动都连同一个库
 DB_PATH = Path(__file__).parent / "database.db"
 
 # 允许通过 db_update_application 修改的字段（白名单，防 SQL 注入）
@@ -8,14 +18,17 @@ APP_UPDATE_FIELDS = {"status", "approved_cents", "actual_cents", "title", "amoun
 
 
 def get_conn():
+    """新建一个连接；row_factory 让查询结果能按列名取值。"""
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA foreign_keys = ON")   # 打开外键检查
     return conn
 
 
 def init_db():
+    """启动时建表；已存在就跳过，所以可以反复调用。"""
     with get_conn() as conn:
+        # 用户表：role 用来区分身份（Admin / Member / Teacher / Finance）
         conn.execute("""
         CREATE TABLE IF NOT EXISTS user (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -25,6 +38,7 @@ def init_db():
         )
         """)
 
+        # 项目表：预算用"分"存；owner 是负责老师的用户名
         conn.execute("""
         CREATE TABLE IF NOT EXISTS project (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -34,6 +48,7 @@ def init_db():
         )
         """)
 
+        # 申请表：三个金额分开存（申请 / 批准 / 实际），状态用字符串
         conn.execute("""
         CREATE TABLE IF NOT EXISTS application (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -49,7 +64,7 @@ def init_db():
         )
         """)
 
-        # 兼容旧库：缺 role 列时补上
+        # 兼容旧库：早期 user 表没有 role 列，这里自动补上
         cols = [row[1] for row in conn.execute("PRAGMA table_info(user)")]
         if "role" not in cols:
             conn.execute(
@@ -62,6 +77,7 @@ def init_db():
 # ---------- user ----------
 
 def dbfind(username):
+    """按用户名查用户；查不到返回 None。"""
     with get_conn() as conn:
         return conn.execute(
             "SELECT * FROM user WHERE username = ?", (username,)
@@ -69,12 +85,21 @@ def dbfind(username):
 
 
 def dbadd(username, password, role="Member"):
+    """新增用户（练习/初始化用）。"""
     with get_conn() as conn:
         conn.execute(
             "INSERT INTO user (username, password, role) VALUES (?, ?, ?)",
             (username, password, role)
         )
         conn.commit()
+
+
+def db_list_users():
+    """账号列表；只取 id/username/role，不返回密码。"""
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT id, username, role FROM user ORDER BY id"
+        ).fetchall()
 
 
 # ---------- project ----------
@@ -91,6 +116,7 @@ def db_add_project(name, budget_cents, owner):
 
 
 def db_list_projects():
+    """全部项目，按 id 升序。"""
     with get_conn() as conn:
         return conn.execute(
             "SELECT * FROM project ORDER BY id"
@@ -98,6 +124,7 @@ def db_list_projects():
 
 
 def db_get_project(project_id):
+    """单个项目；不存在返回 None。"""
     with get_conn() as conn:
         return conn.execute(
             "SELECT * FROM project WHERE id = ?", (project_id,)
@@ -105,6 +132,7 @@ def db_get_project(project_id):
 
 
 def db_list_projects_by_owner(owner):
+    """某个老师负责的项目（老师端按范围过滤时用）。"""
     with get_conn() as conn:
         return conn.execute(
             "SELECT * FROM project WHERE owner = ? ORDER BY id", (owner,)
@@ -114,7 +142,7 @@ def db_list_projects_by_owner(owner):
 # ---------- application ----------
 
 def db_add_application(project_id, applicant, title, amount_cents, status="DRAFT"):
-    """新建申请单，返回新申请的 id。"""
+    """新建申请单，返回新申请的 id；默认是草稿。"""
     with get_conn() as conn:
         cur = conn.execute(
             """
@@ -128,6 +156,7 @@ def db_add_application(project_id, applicant, title, amount_cents, status="DRAFT
 
 
 def db_get_application(app_id):
+    """单条申请；不存在返回 None。"""
     with get_conn() as conn:
         return conn.execute(
             "SELECT * FROM application WHERE id = ?", (app_id,)
@@ -136,7 +165,7 @@ def db_get_application(app_id):
 
 def db_list_applications(applicant=None, status=None, project_ids=None):
     """
-    按条件查询申请单，条件都可省略。
+    按条件查询申请单，三个条件都可省略：
     - applicant：只查某人提交的
     - status：只查某个状态，如 PENDING_L1
     - project_ids：只查这些项目里的（老师/财务按项目范围查看）
@@ -153,11 +182,12 @@ def db_list_applications(applicant=None, status=None, project_ids=None):
         params.append(status)
 
     if project_ids:
+        # 按 id 列表过滤：IN (?, ?, ?)
         placeholders = ", ".join("?" * len(project_ids))
         sql += f" AND project_id IN ({placeholders})"
         params.extend(project_ids)
 
-    sql += " ORDER BY id DESC"
+    sql += " ORDER BY id DESC"      # 最新提交的排最前
 
     with get_conn() as conn:
         return conn.execute(sql, params).fetchall()
@@ -165,13 +195,14 @@ def db_list_applications(applicant=None, status=None, project_ids=None):
 
 def db_update_application(app_id, **fields):
     """
-    修改申请单的部分字段，只接受 APP_UPDATE_FIELDS 里的字段。
-    返回是否真的改到了行。
+    修改申请单的部分字段，只接受 APP_UPDATE_FIELDS 里的白名单字段。
+    返回是否真的改到了行（用于区分"成功"和"id 不存在"）。
     """
     updates = {k: v for k, v in fields.items() if k in APP_UPDATE_FIELDS}
     if not updates:
         return False
 
+    # 只把白名单字段拼进 SQL，值仍用占位符传，避免注入
     sets = ", ".join(f"{k} = ?" for k in updates)
     params = list(updates.values()) + [app_id]
 
@@ -182,7 +213,16 @@ def db_update_application(app_id, **fields):
         conn.commit()
         return cur.rowcount > 0
 
+
 def db_project_summary(project_id):
+    """
+    计算项目经费：总预算 / 冻结 / 已使用 / 可用。
+
+    口径：
+    - 待审批(PENDING_L1)：冻结"申请金额"（提交时就占住）
+    - 已批准(APPROVED) ：冻结"批准金额"（减额后差额自动释放）
+    - 已结算(SETTLED)  ：计入"已使用"的实际金额
+    """
     with get_conn() as conn:
         project = conn.execute(
             "SELECT budget_cents FROM project WHERE id = ?", (project_id,)
@@ -216,7 +256,9 @@ def db_project_summary(project_id):
         "available": project["budget_cents"] - frozen - used,
     }
 
+
 def db_delete_application(app_id):
+    """物理删除一条申请；返回是否删到了行。"""
     with get_conn() as conn:
         cur = conn.execute("DELETE FROM application WHERE id = ?", (app_id,))
         conn.commit()

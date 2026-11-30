@@ -1,4 +1,5 @@
 <template>
+    <!-- 登录页：注册入口在右上角，登录成功后按角色跳转 -->
     <button class="register-btn" type="button" @click="gotoregister">注册</button>
     <h1>{{ title }}</h1>
 
@@ -19,13 +20,14 @@
 
     const router = useRouter()
 
+    // 表单绑定：输入框内容实时写进这两个 ref
     const title = ref("校园管理经费系统登录")
-
     const username = ref("")
     const password = ref("")
 
-    const resData = ref(null)
+    const resData = ref(null)   // 目前未使用，可以后续用来展示登录返回
 
+    // 后端返回的 role 是英文，这里映射成前端路由
     const roleRoutes = {
         Admin: '/admin',
         Member: '/member',
@@ -39,6 +41,7 @@
 
     // 登录
     async function postData(){
+        // 1. 前端先做基础校验
         if ( !username.value.trim() ){
             alert("用户名不能为空")
             return
@@ -49,6 +52,7 @@
         }
 
         try {
+            // 2. 把账号密码发给后端
             const resp = await axios.post("http://127.0.0.1:8000/login", {
                 username: username.value,
                 password: password.value
@@ -56,11 +60,13 @@
             const data = resp.data
             console.log("返回结果：", data)
 
+            // 3. 后端用 code 表示成功/失败（不是 HTTP 状态码）
             if (data.code !== 200) {
                 alert(data.msg || "登录失败")
                 return
             }
 
+            // 4. 按角色跳转到对应页面；未知角色给提示
             const target = roleRoutes[data.role]
 
             if (!target) {
@@ -70,6 +76,7 @@
 
             router.push(target)
         } catch(e) {
+            // 网络错误、后端没启动等都会进这里
             console.error(e)
             alert("请求失败，请确认后端已启动")
         }

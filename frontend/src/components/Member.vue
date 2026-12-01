@@ -58,7 +58,13 @@
               <div class="row-actions">
                 <button class="btn btn-sm" type="button" @click="openDetail(item)">查看</button>
 
-                <!-- 只有草稿能提交或删除 -->
+                <!-- 只有草稿能修改、提交或删除 -->
+                <button
+                  v-if="item.status === 'DRAFT'"
+                  class="btn btn-sm btn-ghost"
+                  type="button"
+                  @click="openEdit(item)"
+                >修改</button>
                 <button
                   v-if="item.status === 'DRAFT'"
                   class="btn btn-sm btn-ghost"
@@ -88,11 +94,11 @@
     <!-- 申请弹窗 -->
     <div class="modal-mask" v-if="showForm">
       <div class="modal">
-        <h2 class="section-title">新建申请</h2>
+        <h2 class="section-title">{{ editingId ? '修改申请' : '新建申请' }}</h2>
 
         <label class="field">
           项目
-          <select v-model.number="form.project_id">
+          <select v-model.number="form.project_id" :disabled="!!editingId">
             <option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</option>
           </select>
         </label>
@@ -154,7 +160,7 @@
 <script setup>
 import { useRouter } from 'vue-router'
 import { ref, onMounted } from 'vue'
-import axios from 'axios'
+import request from '../api/request'
 import { clearToken } from '../auth'
 
 const router = useRouter()
@@ -164,6 +170,7 @@ const projects = ref([])        // 项目列表（决定卡片和下拉框）
 const applications = ref([])    // 我的申请列表（决定表格）
 const summaries = ref({})       // 每个项目的经费概况，按 project_id 存
 const showForm = ref(false)     // 是否显示"新建申请"弹窗
+const editingId = ref(null)     // 非空表示正在修改某条草稿
 const form = ref({ project_id: null, title: '', amount: null })
 const selected = ref(null)      // 查看详情时选中的那条申请
 
@@ -181,15 +188,15 @@ const statusMap = {
 async function loadData() {
   // 项目和申请互不依赖，用 Promise.all 并行请求
   const [pRes, aRes] = await Promise.all([
-    axios.get('http://127.0.0.1:8000/projects'),
-    axios.get('http://127.0.0.1:8000/applications')
+    request.get('/projects'),
+    request.get('/applications')
   ])
   projects.value = pRes.data
   applications.value = aRes.data
 
   // 再为每个项目单独取一次经费概况（可用/冻结/已使用）
   const sRes = await Promise.all(
-    pRes.data.map(p => axios.get('http://127.0.0.1:8000/projects/' + p.id + '/summary'))
+    pRes.data.map(p => request.get('/projects/' + p.id + '/summary'))
   )
   // 转成 { 项目id: 概况 } 的形式，模板里好取值
   summaries.value = Object.fromEntries(sRes.map(r => [r.data.project_id, r.data]))
@@ -205,10 +212,22 @@ onMounted(async () => {
   }
 })
 
-// ---------- 新建申请 ----------
+// ---------- 新建 / 修改申请 ----------
 function openForm() {
   // 打开弹窗，默认选中第一个项目
+  editingId.value = null
   form.value = { project_id: projects.value[0]?.id ?? null, title: '', amount: null }
+  showForm.value = true
+}
+
+function openEdit(item) {
+  // 修改草稿：把现有内容填进表单，项目不允许改
+  editingId.value = item.id
+  form.value = {
+    project_id: item.project_id,
+    title: item.title,
+    amount: item.amount_cents / 100
+  }
   showForm.value = true
 }
 
@@ -219,15 +238,26 @@ async function submitForm() {
   if (!form.value.amount || form.value.amount <= 0) return alert('金额必须大于 0')
 
   try {
-    const resp = await axios.post('http://127.0.0.1:8000/applications', form.value)
+    let resp
+    if (editingId.value) {
+      // 修改草稿：项目不变，只提交用途和金额
+      resp = await request.put('/applications/' + editingId.value, {
+        title: form.value.title,
+        amount: form.value.amount
+      })
+    } else {
+      resp = await request.post('/applications', form.value)
+    }
+
     if (resp.data.code !== 200) return alert(resp.data.msg || '保存失败')
 
     showForm.value = false
-    await loadData()          // 刷新列表，能看到新草稿
+    editingId.value = null
+    await loadData()          // 刷新列表
   } catch (e) {
     console.error(e)
     if (e.response?.status === 401) return
-    alert('请求失败，请确认后端已启动')
+    alert(e.response?.data?.detail || '请求失败，请确认后端已启动')
   }
 }
 
@@ -249,7 +279,7 @@ function projectName(id) {
 
 // 退出登录：通知后端作废凭证，再清本地并回登录页
 async function goLogin() {
-  try { await axios.post('http://127.0.0.1:8000/logout') } catch (e) { /* 已失效也无所谓 */ }
+  try { await request.post('/logout') } catch (e) { /* 已失效也无所谓 */ }
   clearToken()
   router.push('/login')
 }
@@ -257,7 +287,7 @@ async function goLogin() {
 // ---------- 删除 / 提交 / 取消 ----------
 async function deleteApplication(id) {
   try {
-    await axios.delete('http://127.0.0.1:8000/applications/' + id)
+    await request.delete('/applications/' + id)
     await loadData()
   } catch (e) {
     alert(e.response?.data?.detail || '删除失败')
@@ -267,7 +297,7 @@ async function deleteApplication(id) {
 async function submitApplication(id) {
   try {
     // 提交是 POST，路径后面加 /submit；成功后状态会变成待审批
-    await axios.post('http://127.0.0.1:8000/applications/' + id + '/submit')
+    await request.post('/applications/' + id + '/submit')
     await loadData()
   } catch (e) {
     alert(e.response?.data?.detail || '提交失败')
@@ -281,8 +311,8 @@ async function cancelApplication(id) {
   if (!reason.trim()) return alert('请填写取消原因')
 
   try {
-    await axios.post(
-      'http://127.0.0.1:8000/applications/' + id + '/cancel',
+    await request.post(
+      '/applications/' + id + '/cancel',
       { reason: reason.trim() }
     )
     await loadData()

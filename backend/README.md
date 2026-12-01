@@ -19,7 +19,15 @@ FastAPI + SQLite 实现的后端，位于 `backend/`。项目流程与 Git 规�
 
 ```
 backend/
-├─ main.py           接口层：身份/角色/状态/金额校验，返回 HTTP 状态码
+├─ main.py           入口：创建 app、配置 CORS、挂载路由
+├─ deps.py           鉴权与权限依赖（current_user / require_role）
+├─ schemas.py        请求体模型（Pydantic）
+├─ services.py       通用校验（元转分、预算检查）
+├─ routers/
+│  ├─ auth.py        登录与退出
+│  ├─ projects.py    项目与经费概况
+│  ├─ applications.py 申请、提交、取消、审批、结算
+│  └─ admin.py       账号列表
 ├─ myDb.py           数据访问层：建表、查询、更新，只写 SQL
 ├─ requirements.txt  依赖清单
 ├─ database.db       本地数据库（.gitignore 已忽略）

@@ -82,7 +82,7 @@
 <script setup>
 import { useRouter } from 'vue-router'
 import { ref, computed, onMounted } from 'vue'
-import axios from 'axios'
+import request from '../api/request'
 import { clearToken } from '../auth'
 
 const router = useRouter()
@@ -99,9 +99,9 @@ const settledTotal = computed(() =>
 
 async function loadData() {
     const [pRes, aRes, sRes] = await Promise.all([
-      axios.get('http://127.0.0.1:8000/projects'),
-      axios.get('http://127.0.0.1:8000/applications?status=APPROVED'),
-      axios.get('http://127.0.0.1:8000/applications?status=SETTLED')
+      request.get('/projects'),
+      request.get('/applications?status=APPROVED'),
+      request.get('/applications?status=SETTLED')
     ])
     projects.value = pRes.data
     items.value = aRes.data
@@ -118,7 +118,7 @@ onMounted(async () => {
 
 // 退出登录：通知后端作废凭证，再清本地并回登录页
 async function goLogin() {
-  try { await axios.post('http://127.0.0.1:8000/logout') } catch (e) { /* 已失效也无所谓 */ }
+  try { await request.post('/logout') } catch (e) { /* 已失效也无所谓 */ }
   clearToken()
   router.push('/login')
 }
@@ -138,8 +138,8 @@ async function settle(item) {
   if (Number.isNaN(amount) || amount < 0) return alert('金额不能为负数')
 
   try {
-    await axios.post(
-      'http://127.0.0.1:8000/applications/' + item.id + '/settle',
+    await request.post(
+      '/applications/' + item.id + '/settle',
       { actual_amount: amount }
     )
     await loadData()                  // 结算后这条从待结算列表移到已结算表格

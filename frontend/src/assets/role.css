@@ -1,9 +1,19 @@
-/* 角色页面共用样式 */
+/**
+ * 角色页共用样式
+ * 被 main.js 全局引入，Member / Teacher / Finance / Admin 共用。
+ * 页面结构约定：
+ *   .role-page > .role-header + .cards + section(含 .section-title 和 .table)
+ */
+
+/* ========== 页面容器与标题 ========== */
+
+/* 外层容器：内容左对齐（全局 #app 是居中，这里要覆盖） */
 .role-page {
   padding: 24px 32px 56px;
   text-align: left;
 }
 
+/* 顶部一行：左边标题，右边退出按钮 */
 .role-header {
   display: flex;
   justify-content: space-between;
@@ -19,12 +29,16 @@
   margin: 0;
 }
 
+/* 标题下面的一行说明文字 */
 .role-sub {
   color: #6b6375;
   font-size: 14px;
   margin: 4px 0 0;
 }
 
+/* ========== 统计卡片 ========== */
+
+/* 卡片容器：自动换行，每张最少 160px，宽度不够时自动折行 */
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -39,12 +53,14 @@
   background: #fff;
 }
 
+/* 卡片上方的小标题（如"可用""待结算"） */
 .card-label {
   font-size: 13px;
   color: #6b6375;
   margin: 0 0 6px;
 }
 
+/* 卡片主数字 */
 .card-value {
   font-size: 24px;
   font-weight: 600;
@@ -52,19 +68,21 @@
   margin: 0;
 }
 
-/* 卡片里的小字说明与明细行 */
+/* 主数字下面的一句小字，如"可用" */
 .card-hint {
   margin: 4px 0 0;
   font-size: 12px;
   color: #6b6375;
 }
 
+/* 明细行区域：上方一条分隔线，与主数字隔开 */
 .card-rows {
   margin: 12px 0 0;
   padding-top: 10px;
   border-top: 1px solid #f0eff2;
 }
 
+/* 每行明细：左边名称、右边金额 */
 .card-rows > div {
   display: flex;
   justify-content: space-between;
@@ -81,6 +99,7 @@
   color: #08060d;
 }
 
+/* 区块标题，如"我的申请""待审批申请" */
 .section-title {
   font-size: 16px;
   font-weight: 600;
@@ -88,6 +107,9 @@
   color: #08060d;
 }
 
+/* ========== 表格 ========== */
+
+/* border-collapse 让相邻边框合并成一条；overflow 配合圆角裁掉表头直角 */
 .table {
   width: 100%;
   border-collapse: collapse;
@@ -111,10 +133,14 @@
   font-weight: 500;
 }
 
+/* 最后一行不需要下边框，否则和外框重叠 */
 .table tr:last-child td {
   border-bottom: none;
 }
 
+/* ========== 状态标签 ========== */
+
+/* 药丸形小标签，配合 statusMap 里的 cls 使用 */
 .tag {
   display: inline-block;
   padding: 2px 8px;
@@ -122,21 +148,27 @@
   font-size: 12px;
 }
 
+/* 待审批：橙色 */
 .tag-pending {
   background: #fff4e5;
   color: #a05a00;
 }
 
+/* 已批准：绿色 */
 .tag-approved {
   background: #e8f6ee;
   color: #127a43;
 }
 
+/* 已结束（结算/取消/拒绝/草稿）：灰色 */
 .tag-done {
   background: #eef0f4;
   color: #4a5568;
 }
 
+/* ========== 按钮 ========== */
+
+/* 基础按钮：主色实心 */
 .btn {
   padding: 6px 14px;
   border-radius: 6px;
@@ -152,6 +184,7 @@
   background: #9333ea;
 }
 
+/* 次要按钮：白底紫边，用于"取消/关闭/查看"这类弱操作 */
 .btn-ghost {
   background: #fff;
   color: #aa3bff;
@@ -162,23 +195,37 @@
   background: #f6efff;
 }
 
+/* 表格里的小号按钮 */
 .btn-sm {
   padding: 4px 10px;
   font-size: 13px;
 }
 
+/* 相邻按钮之间留间距；若外层用了 .row-actions 的 gap，可忽略这条 */
 .btn + .btn {
   margin-left: 6px;
 }
 
-.empty {
-  color: #9ca3af;
-  font-size: 14px;
-  padding: 16px;
-  border: 1px dashed #e5e4e7;
-  border-radius: 10px;
+/* 危险按钮：删除等不可逆操作 */
+.btn-danger {
+  background: #e5484d;
+  border-color: #e5484d;
+  color: #fff;
 }
 
+.btn-danger:hover {
+  background: #c93a3f;
+  border-color: #c93a3f;
+}
+
+/* 表格单元格里的按钮排成一行，避免换行和上下错位 */
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* 成员页右下角的"申请经费"主按钮（页面里只有这一个 id） */
 #application {
   display: inline-flex;
   align-items: center;
@@ -207,6 +254,7 @@
   box-shadow: 0 2px 8px rgba(124, 58, 237, 0.3);
 }
 
+/* 键盘聚焦时才显示轮廓，鼠标点击不显示 */
 #application:focus-visible {
   outline: 2px solid #d7bdfa;
   outline-offset: 2px;
@@ -218,6 +266,9 @@
   cursor: not-allowed;
 }
 
+/* ========== 弹窗 ========== */
+
+/* 半透明遮罩：fixed + inset:0 铺满窗口，点击遮罩不会穿透到页面 */
 .modal-mask {
   position: fixed;
   inset: 0;
@@ -230,7 +281,7 @@
 
 .modal {
   width: 360px;
-  max-width: calc(100vw - 32px);
+  max-width: calc(100vw - 32px); /* 窄屏时留出边距 */
   background: #fff;
   border-radius: 12px;
   padding: 20px;
@@ -238,6 +289,7 @@
   text-align: left;
 }
 
+/* 表单字段：标签在上，控件在下 */
 .field {
   display: block;
   margin-bottom: 14px;
@@ -253,9 +305,10 @@
   font: inherit;
   border: 1px solid #ddd;
   border-radius: 6px;
-  box-sizing: border-box;
+  box-sizing: border-box; /* padding 不撑破 100% 宽度 */
 }
 
+/* 弹窗底部按钮区：靠右排列 */
 .modal-actions {
   display: flex;
   justify-content: flex-end;
@@ -263,6 +316,9 @@
   margin-top: 8px;
 }
 
+/* ========== 详情弹窗 ========== */
+
+/* 详情用 dl/dt/dd 排成"标签 + 值"的形式 */
 .detail {
   margin: 0;
 }
@@ -279,19 +335,13 @@
   color: #08060d;
 }
 
-.row-actions {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
+/* ========== 空状态 ========== */
 
-.btn-danger {
-  background: #e5484d;
-  border-color: #e5484d;
-  color: #fff;
-}
-
-.btn-danger:hover {
-  background: #c93a3f;
-  border-color: #c93a3f;
+/* 列表没有数据时的虚线占位 */
+.empty {
+  color: #9ca3af;
+  font-size: 14px;
+  padding: 16px;
+  border: 1px dashed #e5e4e7;
+  border-radius: 10px;
 }

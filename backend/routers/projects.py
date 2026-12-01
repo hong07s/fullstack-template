@@ -1,0 +1,21 @@
+"""项目查询与经费概况"""
+from fastapi import APIRouter, Depends, HTTPException
+
+from deps import current_user
+from myDb import db_list_projects, db_project_summary
+
+router = APIRouter()
+
+
+@router.get("/projects")
+def list_projects(user=Depends(current_user)):
+    rows = db_list_projects()
+    return [dict(row) for row in rows]
+
+
+@router.get("/projects/{project_id}/summary")
+def project_summary(project_id: int, user=Depends(current_user)):
+    data = db_project_summary(project_id)
+    if data is None:
+        raise HTTPException(status_code=404, detail="项目不存在")
+    return data

@@ -107,6 +107,30 @@
   color: #08060d;
 }
 
+/* 标题右侧放操作按钮（如"新建项目"） */
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.section-head .section-title {
+  margin: 0;
+}
+
+/* 项目成员弹窗里的成员列表 */
+.member-list {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  font-size: 14px;
+  color: #08060d;
+}
+
+.member-list li {
+  margin: 4px 0;
+}
+
 /* ========== 表格 ========== */
 
 /* border-collapse 让相邻边框合并成一条；overflow 配合圆角裁掉表头直角 */

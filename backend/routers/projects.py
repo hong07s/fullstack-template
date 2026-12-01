@@ -2,14 +2,31 @@
 from fastapi import APIRouter, Depends, HTTPException
 
 from deps import current_user
-from myDb import db_list_projects, db_project_summary
+from myDb import (
+    db_list_projects,
+    db_list_projects_by_owner,
+    db_list_member_projects,
+    db_project_summary,
+)
 
 router = APIRouter()
 
 
 @router.get("/projects")
 def list_projects(user=Depends(current_user)):
-    rows = db_list_projects()
+    """
+    按角色返回可见项目：
+    - 成员：只返回自己参加的项目
+    - 老师：只返回自己负责的项目
+    - 财务 / 管理员：全部
+    """
+    if user["role"] == "Member":
+        rows = db_list_member_projects(user["username"])
+    elif user["role"] == "Teacher":
+        rows = db_list_projects_by_owner(user["username"])
+    else:
+        rows = db_list_projects()
+
     return [dict(row) for row in rows]
 
 

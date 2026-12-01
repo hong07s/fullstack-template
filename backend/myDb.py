@@ -80,6 +80,16 @@ def init_db():
         if "reason" not in app_cols:
             conn.execute("ALTER TABLE application ADD COLUMN reason TEXT")
 
+        # 项目成员关联：一个成员可以参加多个项目
+        conn.execute("""
+        CREATE TABLE IF NOT EXISTS project_member (
+            project_id INTEGER NOT NULL,
+            username TEXT NOT NULL,
+            PRIMARY KEY (project_id, username),
+            FOREIGN KEY (project_id) REFERENCES project(id)
+        )
+        """)
+
         conn.commit()
 
 
@@ -173,6 +183,60 @@ def db_list_projects_by_owner(owner):
     with get_conn() as conn:
         return conn.execute(
             "SELECT * FROM project WHERE owner = ? ORDER BY id", (owner,)
+        ).fetchall()
+
+
+# ---------- project_member：成员与项目的关联 ----------
+
+def db_add_project_member(project_id, username):
+    """把成员加入项目；已存在则忽略。"""
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO project_member (project_id, username) VALUES (?, ?)",
+            (project_id, username)
+        )
+        conn.commit()
+
+
+def db_remove_project_member(project_id, username):
+    with get_conn() as conn:
+        cur = conn.execute(
+            "DELETE FROM project_member WHERE project_id = ? AND username = ?",
+            (project_id, username)
+        )
+        conn.commit()
+        return cur.rowcount > 0
+
+
+def db_list_project_members(project_id):
+    """某项目的成员用户名列表。"""
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT username FROM project_member WHERE project_id = ? ORDER BY username",
+            (project_id,)
+        ).fetchall()
+
+
+def db_is_project_member(project_id, username):
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM project_member WHERE project_id = ? AND username = ?",
+            (project_id, username)
+        ).fetchone()
+        return row is not None
+
+
+def db_list_member_projects(username):
+    """某成员参加的项目列表。"""
+    with get_conn() as conn:
+        return conn.execute(
+            """
+            SELECT p.* FROM project p
+            JOIN project_member m ON m.project_id = p.id
+            WHERE m.username = ?
+            ORDER BY p.id
+            """,
+            (username,)
         ).fetchall()
 
 

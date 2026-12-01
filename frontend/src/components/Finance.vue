@@ -83,6 +83,7 @@
 import { useRouter } from 'vue-router'
 import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
+import { clearToken } from '../auth'
 
 const router = useRouter()
 
@@ -110,11 +111,15 @@ onMounted(async () => {
   try { await loadData() }
   catch (e) {
     console.error(e)
+    if (e.response?.status === 401) return
     alert('项目加载失败，请确认后端已启动')
   }
 })
 
-function goLogin() {
+// 退出登录：通知后端作废凭证，再清本地并回登录页
+async function goLogin() {
+  try { await axios.post('http://127.0.0.1:8000/logout') } catch (e) { /* 已失效也无所谓 */ }
+  clearToken()
   router.push('/login')
 }
 

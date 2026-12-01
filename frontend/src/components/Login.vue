@@ -17,6 +17,7 @@
     import {ref} from "vue"
     import axios from "axios"
     import { useRouter } from "vue-router";
+    import { setToken } from "../auth";
 
     const router = useRouter()
 
@@ -24,8 +25,6 @@
     const title = ref("校园管理经费系统登录")
     const username = ref("")
     const password = ref("")
-
-    const resData = ref(null)   // 目前未使用，可以后续用来展示登录返回
 
     // 后端返回的 role 是英文，这里映射成前端路由
     const roleRoutes = {
@@ -74,6 +73,8 @@
                 return
             }
 
+            // 5. 保存凭证后再跳转，后续请求会自动带上
+            setToken(data.token)
             router.push(target)
         } catch(e) {
             // 网络错误、后端没启动等都会进这里

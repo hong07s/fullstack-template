@@ -56,10 +56,9 @@
 
 <script setup>
 import { useRouter } from 'vue-router'
-import axios from 'axios'
+import request from '../api/request'
 import { ref, onMounted } from 'vue'
 import { clearToken } from '../auth'
-
 const router = useRouter()
 
 // 表格数据（待审批）和项目列表（用来把 project_id 显示成项目名）
@@ -73,8 +72,8 @@ onMounted(loadData)
 async function loadData() {
   try {
     const [pRes, aRes] = await Promise.all([
-      axios.get('http://127.0.0.1:8000/projects'),
-      axios.get('http://127.0.0.1:8000/applications?status=PENDING_L1')
+      request.get('/projects'),
+      request.get('/applications?status=PENDING_L1')
     ])
     projects.value = pRes.data
     items.value = aRes.data
@@ -87,7 +86,7 @@ async function loadData() {
 
 // 退出登录：通知后端作废凭证，再清本地并回登录页
 async function goLogin() {
-  try { await axios.post('http://127.0.0.1:8000/logout') } catch (e) { /* 已失效也无所谓 */ }
+  try { await request.post('/logout') } catch (e) { /* 已失效也无所谓 */ }
   clearToken()
   router.push('/login')
 }
@@ -99,8 +98,8 @@ function projectName(id) {
 // 批准：amount 单位是元，后端会转成分并写入 approved_cents
 async function approve(item, amount) {
   try {
-    await axios.post(
-      'http://127.0.0.1:8000/applications/' + item.id + '/approve',
+    await request.post(
+      '/applications/' + item.id + '/approve',
       { approved_amount: amount }
     )
     await loadData()        // 批准后这条会从待审批列表消失
@@ -137,8 +136,8 @@ async function reject(item) {
   if (!reason.trim()) return alert('请填写拒绝原因')
 
   try {
-    await axios.post(
-      'http://127.0.0.1:8000/applications/' + item.id + '/reject',
+    await request.post(
+      '/applications/' + item.id + '/reject',
       { reason: reason.trim() }
     )
     await loadData()

@@ -15,7 +15,7 @@
 
 <script setup>
     import {ref} from "vue"
-    import axios from "axios"
+    import request from "../api/request"
     import { useRouter } from "vue-router";
     import { setToken } from "../auth";
 
@@ -52,7 +52,7 @@
 
         try {
             // 2. 把账号密码发给后端
-            const resp = await axios.post("http://127.0.0.1:8000/login", {
+            const resp = await request.post("/login", {
                 username: username.value,
                 password: password.value
             })

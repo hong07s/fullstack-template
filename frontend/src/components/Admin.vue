@@ -72,7 +72,7 @@
 <script setup>
 import { useRouter } from 'vue-router'
 import { ref, onMounted } from 'vue'
-import axios from 'axios'
+import request from '../api/request'
 import { clearToken } from '../auth'
 
 const router = useRouter()
@@ -91,8 +91,8 @@ const roleMap = {
 // 两个请求互不依赖，并行发
 async function loadData() {
   const [pRes, uRes] = await Promise.all([
-    axios.get('http://127.0.0.1:8000/projects'),
-    axios.get('http://127.0.0.1:8000/users')
+    request.get('/projects'),
+    request.get('/users')
   ])
   projects.value = pRes.data
   users.value = uRes.data
@@ -115,7 +115,7 @@ function money(cents) {
 
 // 退出登录：通知后端作废凭证，再清本地并回登录页
 async function goLogin() {
-  try { await axios.post('http://127.0.0.1:8000/logout') } catch (e) { /* 已失效也无所谓 */ }
+  try { await request.post('/logout') } catch (e) { /* 已失效也无所谓 */ }
   clearToken()
   router.push('/login')
 }

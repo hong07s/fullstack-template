@@ -79,6 +79,10 @@ D:\aaa_code\.venv\Scripts\python.exe main.py
 | POST | `/applications/{id}/reject` | Teacher | 拒绝（需原因） |
 | POST | `/applications/{id}/settle` | Finance | 结算 |
 | GET | `/users` | Admin | 账号与角色（不含密码） |
+| POST | `/users` | Admin | 新建账号并指定角色 |
+| POST | `/projects` | Admin | 新建项目（名称、预算、负责老师） |
+| GET | `/projects/{id}/members` | Admin | 项目成员列表 |
+| POST | `/projects/{id}/members` | Admin | 把成员加入项目 |
 
 ## 业务规则
 
@@ -86,7 +90,8 @@ D:\aaa_code\.venv\Scripts\python.exe main.py
 - 状态流转：`DRAFT → PENDING_L1 → APPROVED/REJECTED → SETTLED`，`PENDING_L1`/`APPROVED` 可 `CANCELED`；
 - 冻结 = 待审批的申请金额 + 已批准的批准金额；已使用 = 已结算的实际金额；
 - 提交时校验项目可用金额，不足则拒绝；
-- 老师只能审批自己负责项目的申请，且不能审批自己的申请。
+- 老师只能审批自己负责项目的申请，且不能审批自己的申请；
+- 成员只能看到并申请自己参加的项目（`project_member` 表维护关联）。
 
 ## 验证示例
 

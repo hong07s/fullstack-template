@@ -14,7 +14,7 @@ from pathlib import Path
 DB_PATH = Path(__file__).parent / "database.db"
 
 # 允许通过 db_update_application 修改的字段（白名单，防 SQL 注入）
-APP_UPDATE_FIELDS = {"status", "approved_cents", "actual_cents", "title", "amount_cents"}
+APP_UPDATE_FIELDS = {"status", "approved_cents", "actual_cents", "title", "amount_cents", "reason"}
 
 
 def get_conn():
@@ -71,6 +71,15 @@ def init_db():
                 "ALTER TABLE user ADD COLUMN role TEXT NOT NULL DEFAULT 'Member'"
             )
 
+        # 兼容旧库：登录凭证列
+        if "token" not in cols:
+            conn.execute("ALTER TABLE user ADD COLUMN token TEXT")
+
+        # 兼容旧库：取消/拒绝原因
+        app_cols = [row[1] for row in conn.execute("PRAGMA table_info(application)")]
+        if "reason" not in app_cols:
+            conn.execute("ALTER TABLE application ADD COLUMN reason TEXT")
+
         conn.commit()
 
 
@@ -100,6 +109,34 @@ def db_list_users():
         return conn.execute(
             "SELECT id, username, role FROM user ORDER BY id"
         ).fetchall()
+
+
+def db_set_token(username, token):
+    """登录成功后保存凭证；同一账号只有最新一个有效。"""
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE user SET token = ? WHERE username = ?", (token, username)
+        )
+        conn.commit()
+
+
+def db_clear_token(username):
+    """退出登录：让凭证失效。"""
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE user SET token = NULL WHERE username = ?", (username,)
+        )
+        conn.commit()
+
+
+def db_find_by_token(token):
+    """根据凭证反查用户；查不到返回 None。"""
+    if not token:
+        return None
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT * FROM user WHERE token = ?", (token,)
+        ).fetchone()
 
 
 # ---------- project ----------

@@ -57,8 +57,28 @@
             <td>
               <div class="row-actions">
                 <button class="btn btn-sm" type="button" @click="openDetail(item)">查看</button>
-                <button class="btn btn-sm btn-ghost" type="button" @click="submitApplication(item.id)">提交</button>
-                <button class="btn btn-sm btn-danger" type="button" @click="deleteApplocation(item.id)">删除</button>
+
+                <!-- 只有草稿能提交或删除 -->
+                <button
+                  v-if="item.status === 'DRAFT'"
+                  class="btn btn-sm btn-ghost"
+                  type="button"
+                  @click="submitApplication(item.id)"
+                >提交</button>
+                <button
+                  v-if="item.status === 'DRAFT'"
+                  class="btn btn-sm btn-danger"
+                  type="button"
+                  @click="deleteApplication(item.id)"
+                >删除</button>
+
+                <!-- 待审批、已批准可以取消（保留记录） -->
+                <button
+                  v-if="item.status === 'PENDING_L1' || item.status === 'APPROVED'"
+                  class="btn btn-sm btn-ghost"
+                  type="button"
+                  @click="cancelApplication(item.id)"
+                >取消</button>
               </div>
             </td>
           </tr>
@@ -135,6 +155,7 @@
 import { useRouter } from 'vue-router'
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
+import { clearToken } from '../auth'
 
 const router = useRouter()
 
@@ -179,6 +200,7 @@ onMounted(async () => {
   try { await loadData() }
   catch (e) {
     console.error(e)
+    if (e.response?.status === 401) return   // 凭证失效，拦截器会跳登录页
     alert('项目加载失败，请确认后端已启动')
   }
 })
@@ -204,6 +226,7 @@ async function submitForm() {
     await loadData()          // 刷新列表，能看到新草稿
   } catch (e) {
     console.error(e)
+    if (e.response?.status === 401) return
     alert('请求失败，请确认后端已启动')
   }
 }
@@ -224,21 +247,20 @@ function projectName(id) {
   return projects.value.find(p => p.id === id)?.name ?? '未知项目'
 }
 
-function goLogin() {
+// 退出登录：通知后端作废凭证，再清本地并回登录页
+async function goLogin() {
+  try { await axios.post('http://127.0.0.1:8000/logout') } catch (e) { /* 已失效也无所谓 */ }
+  clearToken()
   router.push('/login')
 }
 
-function demo() {
-  alert('演示版本，功能待实现')
-}
-
-// ---------- 删除 / 提交 ----------
-async function deleteApplocation(id) {
+// ---------- 删除 / 提交 / 取消 ----------
+async function deleteApplication(id) {
   try {
     await axios.delete('http://127.0.0.1:8000/applications/' + id)
     await loadData()
   } catch (e) {
-    alert('删除失败')
+    alert(e.response?.data?.detail || '删除失败')
   }
 }
 
@@ -248,7 +270,24 @@ async function submitApplication(id) {
     await axios.post('http://127.0.0.1:8000/applications/' + id + '/submit')
     await loadData()
   } catch (e) {
-    alert('提交失败')
+    alert(e.response?.data?.detail || '提交失败')
+  }
+}
+
+// 取消申请：必须填原因，状态会变成 CANCELED，记录保留
+async function cancelApplication(id) {
+  const reason = prompt('取消原因：')
+  if (reason === null) return
+  if (!reason.trim()) return alert('请填写取消原因')
+
+  try {
+    await axios.post(
+      'http://127.0.0.1:8000/applications/' + id + '/cancel',
+      { reason: reason.trim() }
+    )
+    await loadData()
+  } catch (e) {
+    alert(e.response?.data?.detail || '取消失败')
   }
 }
 </script>

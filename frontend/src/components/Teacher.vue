@@ -58,6 +58,7 @@
 import { useRouter } from 'vue-router'
 import axios from 'axios'
 import { ref, onMounted } from 'vue'
+import { clearToken } from '../auth'
 
 const router = useRouter()
 
@@ -79,19 +80,18 @@ async function loadData() {
     items.value = aRes.data
   } catch (e) {
     console.error(e)
+    if (e.response?.status === 401) return
     alert('加载失败，请确认后端已启动')
   }
 }
 
-function goLogin() {
+// 退出登录：通知后端作废凭证，再清本地并回登录页
+async function goLogin() {
+  try { await axios.post('http://127.0.0.1:8000/logout') } catch (e) { /* 已失效也无所谓 */ }
+  clearToken()
   router.push('/login')
 }
 
-function demo() {
-  alert('演示版本，功能待实现')
-}
-
-// 用 project_id 找项目名，找不到给兜底
 function projectName(id) {
   return projects.value.find(p => p.id === id)?.name ?? '未知项目'
 }
@@ -130,12 +130,17 @@ function approveReduce(item) {
   approve(item, amount)
 }
 
-// 拒绝：确认后把状态改成 REJECTED
+// 拒绝：必须填原因，状态改成 REJECTED
 async function reject(item) {
-  if (!confirm('确定拒绝这条申请吗？')) return
+  const reason = prompt('拒绝原因：')
+  if (reason === null) return
+  if (!reason.trim()) return alert('请填写拒绝原因')
 
   try {
-    await axios.post('http://127.0.0.1:8000/applications/' + item.id + '/reject')
+    await axios.post(
+      'http://127.0.0.1:8000/applications/' + item.id + '/reject',
+      { reason: reason.trim() }
+    )
     await loadData()
   } catch (e) {
     console.error(e)

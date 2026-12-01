@@ -1,46 +1,101 @@
 # 后端工程
 
-页面发出请求后，后端负责接收和处理，再把结果返回给前端。后端工程放在这里，固定使用 Spring Boot。当前尚未初始化，项目流程和 Git 规范见[根 README](../README.md)。
+FastAPI + SQLite 实现的后端，位于 `backend/`。项目流程与 Git 规范见[根 README](../README.md)。
 
-刚学 Java 或 SQL 时，可以先保存能独立运行的类、建表和查询练习，写明运行方式。学到框架后再整理到 Spring Boot 工程，不必先完成全部前端或 PR 练习。
+> **与模板要求的差异**：模板说明写的是"固定使用 Spring Boot"。本项目在学习阶段采用 FastAPI 实现同一套业务，
+> 分层思路与 Spring Boot 对应：`main.py` ≈ Controller，`myDb.py` ≈ Repository，业务规则写在接口层。
+> 如需改为 Spring Boot，需要按 `docs/02` 重新实现接口。
 
-## 先弄清要准备哪些工具
+## 技术栈与版本
 
-JDK 是 Java 开发工具包。后端工程需要兼容的 JDK 和构建工具，不能只凭教程中的版本号安装。先确定要使用的 Spring Boot 版本，再查看该版本的官方要求，亲自准备环境并记录实际版本。
+| 项 | 版本 |
+|---|---|
+| Python | 3.14.8（`D:\aaa_code\.venv`） |
+| FastAPI | 0.163.2 |
+| uvicorn | 0.54.0 |
+| 数据库 | SQLite（`backend/database.db`，不提交） |
 
-构建工具负责管理依赖，执行编译、测试等操作。可以选择 Maven 或 Gradle，先了解基本用途再决定。项目所需的其他依赖和附加服务，按实际任务选择，不要求把教程提到的工具全部装上。
+## 目录结构
 
-不清楚某个工具为什么需要，可以请 agent 解释，也可以让它帮你分析安装错误。基础工具安装和系统配置仍由你亲自操作。
+```
+backend/
+├─ main.py           接口层：身份/角色/状态/金额校验，返回 HTTP 状态码
+├─ myDb.py           数据访问层：建表、查询、更新，只写 SQL
+├─ requirements.txt  依赖清单
+├─ database.db       本地数据库（.gitignore 已忽略）
+└─ README.md
+```
 
-## 自己创建工程，再检查是否可用
+## 启动
 
-可以使用 Spring Initializr 生成工程。你需要自己选择选项并执行生成，不要求把生成器提供的初始文件全部手写一遍，也不能让 agent 替你初始化。
+在本目录（`backend/`）执行：
 
-把生成的工程放到本目录，保留必要的 `README.md`、`AGENTS.md` 和忽略规则，工程文件直接位于这里。
+```powershell
+# 依赖（已安装可跳过）
+D:\aaa_code\.venv\Scripts\python.exe -m pip install -r requirements.txt
 
-创建后先确认能够构建，再启动服务。按照实际日志检查启动结果，不把“执行了命令”当作“已经启动”。环境没有准备好时，先处理环境问题，再继续验证。
+# 启动
+D:\aaa_code\.venv\Scripts\python.exe main.py
+```
 
-## 接口要实际调用
+启动后：
 
-接口是后端接受请求、返回结果的入口。服务启动成功后，还需要发出请求，检查状态和返回数据。接入前端时，要确认页面实际请求了这个服务。
+- 接口文档：`http://127.0.0.1:8000/docs`
+- 数据库表在启动时自动创建（`init_db()`），旧库会自动补 `role`、`token`、`reason` 列。
 
-已有测试要运行。编译成功、服务启动和接口行为符合预期，分别说明不同结果，不能互相代替。记录验证时写出实际做了什么；没有执行的检查说明原因，计划执行的命令不能算测试结果。
+## 账号（初始化数据）
 
-## 哪些文件要提交
+| 用户名 | 密码 | 角色 |
+|---|---|---|
+| admin | 123456 | Admin |
+| member | 123456 | Member |
+| teacher | 123456 | Teacher |
+| finance | 123456 | Finance |
 
-提交源代码、构建配置和必要的项目文件。如果工程使用 Maven 或 Gradle 的 Wrapper，把所需脚本和配置一起提交。Wrapper 用于按项目约定获取并运行构建工具，不能只留下一份调用说明。
+## 接口
 
-编译输出、本地缓存和运行日志不提交。真实密码、令牌及私钥留在本地。需要向别人说明配置时，提供占位示例，并解释每项配置的用途。示例里也不能夹带实际凭据。
+除 `/login` 外都需要请求头 `Authorization: Bearer <token>`。
 
-## 工程建立后补全这份说明
+| 方法 | 路径 | 角色 | 说明 |
+|---|---|---|---|
+| POST | `/login` | — | 登录，返回 `role` 与 `token` |
+| POST | `/logout` | 已登录 | 作废当前凭证 |
+| GET | `/projects` | 已登录 | 项目列表 |
+| GET | `/projects/{id}/summary` | 已登录 | 总预算 / 冻结 / 已使用 / 可用 |
+| GET | `/applications?status=` | Member / Teacher / Finance | 按角色范围查询 |
+| POST | `/applications` | Member | 新建草稿 |
+| POST | `/applications/{id}/submit` | Member | 提交（校验预算） |
+| POST | `/applications/{id}/cancel` | Member | 取消（需原因） |
+| DELETE | `/applications/{id}` | Member | 删除草稿 |
+| POST | `/applications/{id}/approve` | Teacher | 批准 / 减额 |
+| POST | `/applications/{id}/reject` | Teacher | 拒绝（需原因） |
+| POST | `/applications/{id}/settle` | Finance | 结算 |
+| GET | `/users` | Admin | 账号与角色（不含密码） |
 
-写明实际语言、JDK、Spring Boot 和构建工具版本。提供依赖获取、启动、检查与构建方式，并说明命令在哪个目录执行。
+## 业务规则
 
-把必要配置及其取得方式写清楚。使用额外服务时，说明启动后端前要怎样准备。随后给出可复现的请求示例，写明预期结果和实际验证情况。
+- 金额一律用整数"分"存储，接口传"元"，最多两位小数；
+- 状态流转：`DRAFT → PENDING_L1 → APPROVED/REJECTED → SETTLED`，`PENDING_L1`/`APPROVED` 可 `CANCELED`；
+- 冻结 = 待审批的申请金额 + 已批准的批准金额；已使用 = 已结算的实际金额；
+- 提交时校验项目可用金额，不足则拒绝；
+- 老师只能审批自己负责项目的申请，且不能审批自己的申请。
 
-仍未完成的行为单独说明。别人按照文档操作时，应能判断自己遇到的是环境问题、构建失败，还是接口结果不符合预期。
+## 验证示例
 
-## 官方入口
+```powershell
+# 登录拿 token
+curl -X POST http://127.0.0.1:8000/login -H "Content-Type: application/json" -d "{\"username\":\"member\",\"password\":\"123456\"}"
 
-- [Spring Boot 官方文档](https://docs.spring.io/spring-boot/index.html)
-- [Spring Initializr 工程生成器](https://start.spring.io/)
+# 用 token 查项目
+curl http://127.0.0.1:8000/projects -H "Authorization: Bearer <token>"
+```
+
+或直接用 `/docs` 页面逐个接口测试。
+
+## 未完成 / 已知限制
+
+- 密码明文存储，未做哈希；
+- 单 token 模型，同一账号重新登录会让旧 token 失效；
+- 财务暂无"分配项目"逻辑，可查看全部项目；
+- 管理员只读，不支持新建项目/账号；
+- 未使用数据库迁移工具，靠 `init_db()` 兼容旧库。

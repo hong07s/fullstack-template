@@ -20,9 +20,10 @@ Vue 3 + Vite 实现的前端，位于 `frontend/`。项目流程与 Git 规范�
 frontend/
 ├─ index.html            入口 HTML
 ├─ src/
-│  ├─ main.js            创建应用、恢复登录凭证、注册 401 拦截
+│  ├─ main.js            创建应用并挂载
 │  ├─ App.vue            只放 <RouterView />
-│  ├─ auth.js            token 的存取与恢复
+│  ├─ auth.js            token 的存取
+│  ├─ api/request.js     统一 axios 实例（baseURL、token、401 处理）
 │  ├─ router/index.js    路由表 + 登录守卫
 │  ├─ assets/role.css    角色页共用样式（卡片、表格、按钮、弹窗）
 │  ├─ style.css          Vite 模板自带全局样式
@@ -56,8 +57,8 @@ npm run preview  # 预览构建结果
 
 ## 与后端通信
 
-- 后端地址目前写在各组件的请求里：`http://127.0.0.1:8000`；
-- 登录成功后 token 存入 `localStorage`，`axios` 统一加 `Authorization: Bearer <token>`；
+- 后端地址只在 `src/api/request.js` 里配置一次，各页面使用相对路径，如 `request.get('/projects')`；
+- 登录成功后 token 存入 `localStorage`，请求拦截器自动加 `Authorization: Bearer <token>`；
 - 任何接口返回 401，会自动清除凭证并跳回 `/login`。
 
 ## 验证步骤

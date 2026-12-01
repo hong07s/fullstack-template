@@ -8,7 +8,8 @@ from schemas import (
 from services import yuan_to_cents, ensure_budget
 from myDb import (
     db_list_applications, db_add_application, db_get_application,
-    db_update_application, db_delete_application, db_get_project
+    db_update_application, db_delete_application, db_get_project,
+    db_is_project_member
 )
 
 router = APIRouter()
@@ -50,6 +51,8 @@ def create_application(body: ApplicationBody, user=Depends(current_user)):
         raise HTTPException(status_code=400, detail="申请内容不能为空")
     if db_get_project(body.project_id) is None:
         raise HTTPException(status_code=404, detail="项目不存在")
+    if not db_is_project_member(body.project_id, user["username"]):
+        raise HTTPException(status_code=403, detail="你不在该项目中，不能申请")
 
     app_id = db_add_application(
         project_id=body.project_id,

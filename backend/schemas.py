@@ -31,3 +31,19 @@ class ReasonBody(BaseModel):
 
 class SettleBody(BaseModel):
     actual_amount: float
+
+
+class CreateProjectBody(BaseModel):
+    name: str
+    budget: float
+    owner: str
+
+
+class CreateUserBody(BaseModel):
+    username: str
+    password: str
+    role: str
+
+
+class AddMemberBody(BaseModel):
+    username: str

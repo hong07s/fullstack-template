@@ -51,6 +51,29 @@
         </tbody>
       </table>
     </section>
+    <!-- 项目成员：老师可查看自己项目的成员与财务 -->
+    <section style="margin-top: 28px">
+      <h2 class="section-title">项目成员</h2>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>项目</th>
+            <th>成员</th>
+            <th>财务</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in memberRows" :key="row.project.id">
+            <td>{{ row.project.name }}</td>
+            <td>{{ row.members.join('、') || '—' }}</td>
+            <td>{{ row.finances.join('、') || '—' }}</td>
+          </tr>
+          <tr v-if="!memberRows.length">
+            <td colspan="3" style="color: #9ca3af">暂无项目</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
   </div>
 </template>
 
@@ -64,6 +87,7 @@ const router = useRouter()
 // 表格数据（待审批）和项目列表（用来把 project_id 显示成项目名）
 const items = ref([])
 const projects = ref([])
+const memberRows = ref([])   // 每个项目的成员与财务
 
 // 进入页面就加载一次
 onMounted(loadData)
@@ -77,6 +101,16 @@ async function loadData() {
     ])
     projects.value = pRes.data
     items.value = aRes.data
+
+    // 逐个取项目的成员与财务（后端会校验是否属于自己负责的项目）
+    const mRes = await Promise.all(
+      pRes.data.map(p => request.get('/projects/' + p.id + '/members'))
+    )
+    memberRows.value = mRes.map((r, i) => ({
+      project: pRes.data[i],
+      members: r.data.members,
+      finances: r.data.finances
+    }))
   } catch (e) {
     console.error(e)
     if (e.response?.status === 401) return

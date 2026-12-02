@@ -143,8 +143,9 @@
     <!-- 弹窗：项目成员 -->
     <div class="modal-mask" v-if="memberPanel">
       <div class="modal">
-        <h2 class="section-title">项目成员：{{ memberPanel.project.name }}</h2>
+        <h2 class="section-title">项目：{{ memberPanel.project.name }}</h2>
 
+        <p class="card-label">成员</p>
         <p v-if="!memberPanel.members.length" style="color: #9ca3af; font-size: 14px">暂无成员</p>
         <ul v-else class="member-list">
           <li v-for="name in memberPanel.members" :key="name">{{ name }}</li>
@@ -158,9 +159,24 @@
           </select>
         </label>
 
+        <p class="card-label">财务</p>
+        <p v-if="!memberPanel.finances.length" style="color: #9ca3af; font-size: 14px">未分配财务</p>
+        <ul v-else class="member-list">
+          <li v-for="name in memberPanel.finances" :key="name">{{ name }}</li>
+        </ul>
+
+        <label class="field">
+          分配财务
+          <select v-model="selectedFinance">
+            <option value="" disabled>选择财务账号</option>
+            <option v-for="u in finances" :key="u.id" :value="u.username">{{ u.username }}</option>
+          </select>
+        </label>
+
         <div class="modal-actions">
           <button class="btn btn-ghost" type="button" @click="memberPanel = null">关闭</button>
-          <button class="btn" type="button" @click="addMember">加入</button>
+          <button class="btn btn-ghost" type="button" @click="addMember">加入成员</button>
+          <button class="btn" type="button" @click="addFinance">分配财务</button>
         </div>
       </div>
     </div>
@@ -181,8 +197,9 @@ const users = ref([])
 // 弹窗状态
 const showProjectForm = ref(false)
 const showUserForm = ref(false)
-const memberPanel = ref(null)      // { project, members: [] }
+const memberPanel = ref(null)      // { project, members: [], finances: [] }
 const selectedMember = ref('')
+const selectedFinance = ref('')
 
 const projectForm = ref({ name: '', budget: null, owner: '' })
 const userForm = ref({ username: '', password: '', role: 'Member' })
@@ -199,6 +216,8 @@ const roleMap = {
 const teachers = computed(() => users.value.filter(u => u.role === 'Teacher'))
 // 只能把成员加入项目
 const members = computed(() => users.value.filter(u => u.role === 'Member'))
+// 财务账号，用于分配到项目
+const finances = computed(() => users.value.filter(u => u.role === 'Finance'))
 
 async function loadData() {
   const [pRes, uRes] = await Promise.all([
@@ -262,12 +281,17 @@ async function submitUser() {
   }
 }
 
-// ---------- 项目成员 ----------
+// ---------- 项目成员与财务 ----------
 async function openMembers(project) {
   try {
     const resp = await request.get('/projects/' + project.id + '/members')
-    memberPanel.value = { project, members: resp.data }
+    memberPanel.value = {
+      project,
+      members: resp.data.members,
+      finances: resp.data.finances
+    }
     selectedMember.value = ''
+    selectedFinance.value = ''
   } catch (e) {
     alert(e.response?.data?.detail || '加载成员失败')
   }
@@ -285,6 +309,21 @@ async function addMember() {
     selectedMember.value = ''
   } catch (e) {
     alert(e.response?.data?.detail || '添加失败')
+  }
+}
+
+async function addFinance() {
+  if (!selectedFinance.value) return alert('请选择财务')
+
+  try {
+    await request.post(
+      '/projects/' + memberPanel.value.project.id + '/finances',
+      { username: selectedFinance.value }
+    )
+    memberPanel.value.finances.push(selectedFinance.value)
+    selectedFinance.value = ''
+  } catch (e) {
+    alert(e.response?.data?.detail || '分配失败')
   }
 }
 

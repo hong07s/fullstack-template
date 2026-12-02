@@ -1,4 +1,4 @@
-"""管理员：基础配置（项目、账号、项目成员）"""
+"""管理员：基础配置（项目、账号、项目成员与财务分配）"""
 import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -9,7 +9,7 @@ from services import yuan_to_cents
 from myDb import (
     db_list_users, dbadd, dbfind,
     db_add_project, db_get_project,
-    db_add_project_member, db_list_project_members,
+    db_add_project_member, db_add_project_finance,
 )
 
 router = APIRouter()
@@ -72,17 +72,6 @@ def create_project(body: CreateProjectBody, user=Depends(current_user)):
     return {"code": 200, "id": project_id}
 
 
-@router.get("/projects/{project_id}/members")
-def list_project_members(project_id: int, user=Depends(current_user)):
-    require_role(user, "Admin")
-
-    if db_get_project(project_id) is None:
-        raise HTTPException(status_code=404, detail="项目不存在")
-
-    rows = db_list_project_members(project_id)
-    return [row["username"] for row in rows]
-
-
 @router.post("/projects/{project_id}/members")
 def add_project_member(project_id: int, body: AddMemberBody, user=Depends(current_user)):
     """把成员加入项目；只有 Member 角色可以加入。"""
@@ -97,3 +86,19 @@ def add_project_member(project_id: int, body: AddMemberBody, user=Depends(curren
 
     db_add_project_member(project_id, member["username"])
     return {"code": 200, "msg": "已加入"}
+
+
+@router.post("/projects/{project_id}/finances")
+def add_project_finance(project_id: int, body: AddMemberBody, user=Depends(current_user)):
+    """把财务分配到项目；只有 Finance 角色可以分配。"""
+    require_role(user, "Admin")
+
+    if db_get_project(project_id) is None:
+        raise HTTPException(status_code=404, detail="项目不存在")
+
+    finance = dbfind(body.username.strip())
+    if finance is None or finance["role"] != "Finance":
+        raise HTTPException(status_code=400, detail="财务账号不存在或不是财务")
+
+    db_add_project_finance(project_id, finance["username"])
+    return {"code": 200, "msg": "已分配"}

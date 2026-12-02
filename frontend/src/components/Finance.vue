@@ -76,6 +76,29 @@
         </tbody>
       </table>
     </section>
+    <!-- 项目成员：财务可查看分配给自己的项目的成员 -->
+    <section style="margin-top: 28px">
+      <h2 class="section-title">项目成员</h2>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>项目</th>
+            <th>成员</th>
+            <th>财务</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in memberRows" :key="row.project.id">
+            <td>{{ row.project.name }}</td>
+            <td>{{ row.members.join('、') || '—' }}</td>
+            <td>{{ row.finances.join('、') || '—' }}</td>
+          </tr>
+          <tr v-if="!memberRows.length">
+            <td colspan="3" style="color: #9ca3af">暂无项目</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
   </div>
 </template>
 
@@ -91,6 +114,7 @@ const router = useRouter()
 const items = ref([])
 const settled = ref([])
 const projects = ref([])
+const memberRows = ref([])   // 每个项目的成员与财务
 
 // 已结算总金额（单位：分），由列表自动算出来，不用再请求接口
 const settledTotal = computed(() =>
@@ -106,6 +130,16 @@ async function loadData() {
     projects.value = pRes.data
     items.value = aRes.data
     settled.value = sRes.data
+
+    // 逐个取项目的成员与财务（后端会校验是否分配给当前财务）
+    const mRes = await Promise.all(
+      pRes.data.map(p => request.get('/projects/' + p.id + '/members'))
+    )
+    memberRows.value = mRes.map((r, i) => ({
+      project: pRes.data[i],
+      members: r.data.members,
+      finances: r.data.finances
+    }))
 }
 onMounted(async () => {
   try { await loadData() }

@@ -4,7 +4,7 @@
 """
 from fastapi import Header, HTTPException
 
-from myDb import db_find_by_token, db_list_projects_by_owner
+from myDb import db_find_by_token, db_list_projects_by_owner, db_list_finance_projects
 
 
 def current_user(authorization: str = Header(default="")):
@@ -25,3 +25,8 @@ def require_role(user, *roles):
 def owned_project_ids(user):
     """老师负责的项目 id 列表。"""
     return [p["id"] for p in db_list_projects_by_owner(user["username"])]
+
+
+def finance_project_ids(user):
+    """财务被分配的项目 id 列表。"""
+    return [p["id"] for p in db_list_finance_projects(user["username"])]

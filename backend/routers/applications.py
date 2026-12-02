@@ -1,7 +1,7 @@
 """申请：成员提交/取消/删除，老师审批，财务结算"""
 from fastapi import APIRouter, Depends, HTTPException
 
-from deps import current_user, require_role, owned_project_ids
+from deps import current_user, require_role, owned_project_ids, finance_project_ids
 from schemas import (
     ApplicationBody, UpdateApplicationBody, ApproveBody, ReasonBody, SettleBody
 )
@@ -33,7 +33,7 @@ def list_applications(status: str = None, user=Depends(current_user)):
     elif user["role"] == "Teacher":
         rows = db_list_applications(status=status, project_ids=owned_project_ids(user))
     else:
-        rows = db_list_applications(status=status)
+        rows = db_list_applications(status=status, project_ids=finance_project_ids(user))
 
     return [dict(row) for row in rows]
 
@@ -195,6 +195,8 @@ def settle_application(app_id: int, body: SettleBody, user=Depends(current_user)
     app_row = db_get_application(app_id)
     if app_row is None:
         raise HTTPException(status_code=404, detail="申请不存在")
+    if app_row["project_id"] not in finance_project_ids(user):
+        raise HTTPException(status_code=403, detail="该项目未分配给你")
     if app_row["status"] != "APPROVED":
         raise HTTPException(status_code=400, detail="只有已批准的申请可以结算")
 

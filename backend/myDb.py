@@ -90,6 +90,16 @@ def init_db():
         )
         """)
 
+        # 项目财务关联：财务只处理分配给自己的项目
+        conn.execute("""
+        CREATE TABLE IF NOT EXISTS project_finance (
+            project_id INTEGER NOT NULL,
+            username TEXT NOT NULL,
+            PRIMARY KEY (project_id, username),
+            FOREIGN KEY (project_id) REFERENCES project(id)
+        )
+        """)
+
         conn.commit()
 
 
@@ -234,6 +244,41 @@ def db_list_member_projects(username):
             SELECT p.* FROM project p
             JOIN project_member m ON m.project_id = p.id
             WHERE m.username = ?
+            ORDER BY p.id
+            """,
+            (username,)
+        ).fetchall()
+
+
+# ---------- project_finance：财务与项目的关联 ----------
+
+def db_add_project_finance(project_id, username):
+    """把财务分配到项目；已存在则忽略。"""
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO project_finance (project_id, username) VALUES (?, ?)",
+            (project_id, username)
+        )
+        conn.commit()
+
+
+def db_list_project_finances(project_id):
+    """某项目分配的财务用户名列表。"""
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT username FROM project_finance WHERE project_id = ? ORDER BY username",
+            (project_id,)
+        ).fetchall()
+
+
+def db_list_finance_projects(username):
+    """某财务被分配的项目列表。"""
+    with get_conn() as conn:
+        return conn.execute(
+            """
+            SELECT p.* FROM project p
+            JOIN project_finance f ON f.project_id = p.id
+            WHERE f.username = ?
             ORDER BY p.id
             """,
             (username,)

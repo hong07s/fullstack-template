@@ -1,12 +1,13 @@
 """项目查询与经费概况"""
 from fastapi import APIRouter, Depends, HTTPException
 
-from deps import current_user
+from deps import current_user, owned_project_ids
 from myDb import (
     db_list_projects,
     db_list_projects_by_owner,
     db_list_member_projects,
     db_project_summary,
+    db_is_project_member,
 )
 
 router = APIRouter()
@@ -32,6 +33,13 @@ def list_projects(user=Depends(current_user)):
 
 @router.get("/projects/{project_id}/summary")
 def project_summary(project_id: int, user=Depends(current_user)):
+    """项目经费概况；按角色限制可见范围。"""
+
+    if user["role"] == "Member" and not db_is_project_member(project_id, user["username"]):
+        raise HTTPException(status_code=403, detail="你不在该项目中")
+    if user["role"] == "Teacher" and project_id not in owned_project_ids(user):
+        raise HTTPException(status_code=403, detail="只能查看自己负责的项目")
+
     data = db_project_summary(project_id)
     if data is None:
         raise HTTPException(status_code=404, detail="项目不存在")
